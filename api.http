@@ -1,0 +1,163 @@
+@baseUrl = http://localhost:4000
+@api = {{baseUrl}}/api/v1
+
+### Health (Liveness)
+GET {{baseUrl}}/health
+
+### Readiness (Checks MongoDB)
+GET {{baseUrl}}/ready
+
+### Get Public Home Status
+GET {{api}}/status
+
+### Submit Contact Form
+POST {{api}}/contact
+Content-Type: application/json
+
+{
+  "name": "Jane Doe",
+  "email": "jane@example.com",
+  "subject": "Backend Architecture Inquiry",
+  "message": "Hi! Would love to discuss a backend engineering role.",
+  "website": ""
+}
+
+### Admin Login (sets httpOnly cookies)
+POST {{api}}/auth/login
+Content-Type: application/json
+
+{
+  "email": "admin@example.com",
+  "password": "ChangeMeToAStrong12+CharPassword!"
+}
+
+### Get Current Admin Profile
+GET {{api}}/auth/me
+
+### Refresh Session Cookies (CSRF header required)
+POST {{api}}/auth/refresh
+X-Requested-With: XMLHttpRequest
+
+### Update Home Status (Admin, CSRF header required)
+PUT {{api}}/admin/status
+Content-Type: application/json
+X-Requested-With: XMLHttpRequest
+
+{
+  "currentCompany": "Acore IT Hub Pvt Ltd",
+  "currentRole": "Senior Backend Engineer",
+  "openToWorkText": "I am looking for a new opportunity."
+}
+
+### Toggle Open To Work Flag (Admin, CSRF header required)
+PATCH {{api}}/admin/status/open-to-work
+Content-Type: application/json
+X-Requested-With: XMLHttpRequest
+
+{
+  "openToWork": true
+}
+
+### List Contact Messages (Admin, Paginated & Filtered)
+GET {{api}}/admin/messages?page=1&limit=20&status=new
+X-Requested-With: XMLHttpRequest
+
+### Track Pageview (Public)
+POST {{api}}/track/pageview
+Content-Type: application/json
+Origin: http://localhost:3000
+
+{
+  "path": "/projects",
+  "title": "Projects",
+  "referrer": "https://google.com",
+  "sessionId": "11111111-1111-4111-8111-111111111111",
+  "visitorId": "22222222-2222-4222-8222-222222222222",
+  "utm_source": "github"
+}
+
+### Track Heartbeat / Time on Page (Public, sendBeacon text/plain)
+POST {{api}}/track/heartbeat
+Content-Type: text/plain
+Origin: http://localhost:3000
+
+{"sessionId":"11111111-1111-4111-8111-111111111111","path":"/projects","durationSeconds":35}
+
+### Analytics Overview (Admin)
+GET {{api}}/admin/analytics/overview
+
+### Analytics Top Pages (Admin)
+GET {{api}}/admin/analytics/pages?page=1&limit=20
+
+### Analytics Visitors (Admin)
+GET {{api}}/admin/analytics/visitors?page=1&limit=20
+
+### Analytics Visitor Journey (Admin)
+GET {{api}}/admin/analytics/visitors/22222222-2222-4222-8222-222222222222
+
+### Analytics Live Visitors (Admin)
+GET {{api}}/admin/analytics/live
+
+### Analytics Sources (Admin)
+GET {{api}}/admin/analytics/sources
+
+### Delete Visitor Analytics Data (Admin, CSRF required)
+DELETE {{api}}/admin/analytics/visitors/22222222-2222-4222-8222-222222222222
+X-Requested-With: XMLHttpRequest
+
+### Register FCM Device Token (Admin, CSRF required)
+POST {{api}}/admin/notifications/register
+Content-Type: application/json
+X-Requested-With: XMLHttpRequest
+
+{
+  "token": "fcm-sample-device-token-0123456789abcdefghij",
+  "deviceLabel": "Chrome on Windows"
+}
+
+### List Registered Notification Devices (Admin)
+GET {{api}}/admin/notifications/devices
+
+### Send Test Push Notification (Admin, CSRF required)
+POST {{api}}/admin/notifications/test
+X-Requested-With: XMLHttpRequest
+
+### Toggle Push Notification Preferences (Admin, CSRF required)
+PATCH {{api}}/admin/notifications/preferences
+Content-Type: application/json
+X-Requested-With: XMLHttpRequest
+
+{
+  "enabled": true
+}
+
+### Unregister FCM Device Token (Admin, CSRF required)
+DELETE {{api}}/admin/notifications/unregister
+Content-Type: application/json
+X-Requested-With: XMLHttpRequest
+
+{
+  "token": "fcm-sample-device-token-0123456789abcdefghij"
+}
+
+### Admin Logout (CSRF header required)
+POST {{api}}/auth/logout
+X-Requested-With: XMLHttpRequest
+
+### Admin Forgot Password (Request 6-digit OTP)
+POST {{api}}/auth/forgot-password
+Content-Type: application/json
+
+{
+  "email": "admin@example.com"
+}
+
+### Admin Reset Password (Verify OTP + Set New Password)
+POST {{api}}/auth/reset-password
+Content-Type: application/json
+
+{
+  "email": "admin@example.com",
+  "otp": "123456",
+  "newPassword": "NewStrong12+CharPassword!"
+}

@@ -1,0 +1,34 @@
+# Dependencies
+node_modules/
+
+# Build output
+dist/
+
+# Environment variables
+.env
+.env.*
+!.env.example
+!.env.*.example
+
+# Firebase service account credentials, GeoIP licenses & private keys (NEVER commit)
+*firebase-adminsdk*.json
+service-account*.json
+firebase-service-account.json
+*GeoLite2*
+*.mmdb
+*.key
+*.pem
+
+# Logs
+logs/
+*.log
+
+# Coverage & Test artifacts
+coverage/
+.vitest/
+
+# OS & IDE
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/

@@ -1,0 +1,389 @@
+{
+  "info": {
+    "name": "Portfolio Backend API",
+    "description": "Complete collection for Status, Contact, Admin Auth, and Visitor Analytics.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    { "key": "baseUrl", "value": "http://localhost:4000" },
+    { "key": "origin", "value": "http://localhost:3000" }
+  ],
+  "item": [
+    {
+      "name": "System",
+      "item": [
+        {
+          "name": "Health",
+          "request": { "method": "GET", "url": "{{baseUrl}}/health" }
+        },
+        {
+          "name": "Ready",
+          "request": { "method": "GET", "url": "{{baseUrl}}/ready" }
+        }
+      ]
+    },
+    {
+      "name": "Status",
+      "item": [
+        {
+          "name": "Get Public Status",
+          "request": { "method": "GET", "url": "{{baseUrl}}/api/v1/status" }
+        },
+        {
+          "name": "Update Status (Admin)",
+          "request": {
+            "method": "PUT",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" },
+              { "key": "X-Requested-With", "value": "XMLHttpRequest" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"currentCompany\": \"Acore IT Hub Pvt Ltd\",\n  \"currentRole\": \"Senior Backend Engineer\",\n  \"openToWorkText\": \"I am looking for a new opportunity.\"\n}"
+            },
+            "url": "{{baseUrl}}/api/v1/admin/status"
+          }
+        },
+        {
+          "name": "Toggle Open To Work (Admin)",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" },
+              { "key": "X-Requested-With", "value": "XMLHttpRequest" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"openToWork\": true\n}"
+            },
+            "url": "{{baseUrl}}/api/v1/admin/status/open-to-work"
+          }
+        }
+      ]
+    },
+    {
+      "name": "Contact",
+      "item": [
+        {
+          "name": "Submit Contact Message",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Jane Doe\",\n  \"email\": \"jane@example.com\",\n  \"subject\": \"Portfolio Inquiry\",\n  \"message\": \"Hello! Let's connect.\",\n  \"website\": \"\"\n}"
+            },
+            "url": "{{baseUrl}}/api/v1/contact"
+          }
+        },
+        {
+          "name": "List Contact Messages (Admin)",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/api/v1/admin/messages?page=1&limit=20"
+          }
+        }
+      ]
+    },
+    {
+      "name": "Auth",
+      "item": [
+        {
+          "name": "Admin Login",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"{{adminEmail}}\",\n  \"password\": \"{{adminPassword}}\"\n}"
+            },
+            "url": "{{baseUrl}}/api/v1/auth/login"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Login returns 200', function () {",
+                  "  pm.response.to.have.status(200);",
+                  "});"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ]
+        },
+        {
+          "name": "Get Current Admin",
+          "request": { "method": "GET", "url": "{{baseUrl}}/api/v1/auth/me" }
+        },
+        {
+          "name": "Refresh Session",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "X-Requested-With", "value": "XMLHttpRequest" }],
+            "url": "{{baseUrl}}/api/v1/auth/refresh"
+          }
+        },
+        {
+          "name": "Admin Logout",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "X-Requested-With", "value": "XMLHttpRequest" }],
+            "url": "{{baseUrl}}/api/v1/auth/logout"
+          }
+        },
+        {
+          "name": "Admin Forgot Password (OTP)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Forgot password returns generic 200', function () {",
+                  "  pm.response.to.have.status(200);",
+                  "  pm.expect(pm.response.json().success).to.eql(true);",
+                  "});"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"{{adminEmail}}\"\n}"
+            },
+            "url": "{{baseUrl}}/api/v1/auth/forgot-password"
+          }
+        },
+        {
+          "name": "Admin Reset Password (OTP)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Reset password returns 200 or 400 on invalid OTP', function () {",
+                  "  pm.expect([200, 400]).to.include(pm.response.code);",
+                  "});"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"{{adminEmail}}\",\n  \"otp\": \"123456\",\n  \"newPassword\": \"{{adminPassword}}\"\n}"
+            },
+            "url": "{{baseUrl}}/api/v1/auth/reset-password"
+          }
+        }
+      ]
+    },
+    {
+      "name": "Analytics Tracking (Public) -> Admin Journey",
+      "item": [
+        {
+          "name": "1. Track Pageview",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "exec": [
+                  "if (!pm.environment.get('visitorId')) {",
+                  "  pm.environment.set('visitorId', pm.variables.replaceIn('{{$guid}}'));",
+                  "}",
+                  "if (!pm.environment.get('sessionId')) {",
+                  "  pm.environment.set('sessionId', pm.variables.replaceIn('{{$guid}}'));",
+                  "}"
+                ],
+                "type": "text/javascript"
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Pageview accepted (202)', function () {",
+                  "  pm.response.to.have.status(202);",
+                  "  pm.expect(pm.response.json().success).to.eql(true);",
+                  "});"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" },
+              { "key": "Origin", "value": "{{origin}}" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"path\": \"/projects\",\n  \"title\": \"Projects | Portfolio\",\n  \"referrer\": \"https://google.com\",\n  \"sessionId\": \"{{sessionId}}\",\n  \"visitorId\": \"{{visitorId}}\",\n  \"screenWidth\": 1920,\n  \"screenHeight\": 1080,\n  \"language\": \"en-US\",\n  \"timezone\": \"Asia/Kolkata\",\n  \"utm_source\": \"linkedin\",\n  \"utm_medium\": \"social\",\n  \"utm_campaign\": \"portfolio-launch\"\n}"
+            },
+            "url": "{{baseUrl}}/api/v1/track/pageview"
+          }
+        },
+        {
+          "name": "2. Track Heartbeat (sendBeacon text/plain)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Heartbeat accepted (202)', function () {",
+                  "  pm.response.to.have.status(202);",
+                  "});"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "text/plain" },
+              { "key": "Origin", "value": "{{origin}}" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\"sessionId\":\"{{sessionId}}\",\"path\":\"/projects\",\"durationSeconds\":42}"
+            },
+            "url": "{{baseUrl}}/api/v1/track/heartbeat"
+          }
+        },
+        {
+          "name": "3. Analytics Overview (Admin)",
+          "request": { "method": "GET", "url": "{{baseUrl}}/api/v1/admin/analytics/overview" }
+        },
+        {
+          "name": "4. Top Pages (Admin)",
+          "request": { "method": "GET", "url": "{{baseUrl}}/api/v1/admin/analytics/pages?page=1&limit=20" }
+        },
+        {
+          "name": "5. Visitors List (Admin)",
+          "request": { "method": "GET", "url": "{{baseUrl}}/api/v1/admin/analytics/visitors?page=1&limit=20" }
+        },
+        {
+          "name": "6. Visitor Journey (Admin)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Visitor journey includes tracked session', function () {",
+                  "  pm.response.to.have.status(200);",
+                  "  const body = pm.response.json();",
+                  "  pm.expect(body.visitor.visitorId).to.eql(pm.environment.get('visitorId'));",
+                  "  pm.expect(body.sessions.length).to.be.above(0);",
+                  "});"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": { "method": "GET", "url": "{{baseUrl}}/api/v1/admin/analytics/visitors/{{visitorId}}" }
+        },
+        {
+          "name": "7. Live Visitors (Admin)",
+          "request": { "method": "GET", "url": "{{baseUrl}}/api/v1/admin/analytics/live" }
+        },
+        {
+          "name": "8. Traffic Sources (Admin)",
+          "request": { "method": "GET", "url": "{{baseUrl}}/api/v1/admin/analytics/sources" }
+        },
+        {
+          "name": "9. Delete Visitor Data (Admin)",
+          "request": {
+            "method": "DELETE",
+            "header": [{ "key": "X-Requested-With", "value": "XMLHttpRequest" }],
+            "url": "{{baseUrl}}/api/v1/admin/analytics/visitors/{{visitorId}}"
+          }
+        }
+      ]
+    },
+    {
+      "name": "Notifications (FCM Web Push)",
+      "item": [
+        {
+          "name": "1. Register Device Token",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "exec": [
+                  "if (!pm.environment.get('fcmToken')) {",
+                  "  pm.environment.set('fcmToken', 'fake-fcm-token-' + pm.variables.replaceIn('{{$guid}}'));",
+                  "}"
+                ],
+                "type": "text/javascript"
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Device registered (200)', function () {",
+                  "  pm.response.to.have.status(200);",
+                  "  pm.expect(pm.response.json().registered).to.eql(true);",
+                  "});"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" },
+              { "key": "X-Requested-With", "value": "XMLHttpRequest" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"token\": \"{{fcmToken}}\",\n  \"deviceLabel\": \"Postman Test Device\"\n}"
+            },
+            "url": "{{baseUrl}}/api/v1/admin/notifications/register"
+          }
+        },
+        {
+          "name": "2. Send Test Push",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "X-Requested-With", "value": "XMLHttpRequest" }],
+            "url": "{{baseUrl}}/api/v1/admin/notifications/test"
+          }
+        },
+        {
+          "name": "3. List Devices",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/api/v1/admin/notifications/devices"
+          }
+        },
+        {
+          "name": "4. Unregister Device Token",
+          "request": {
+            "method": "DELETE",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" },
+              { "key": "X-Requested-With", "value": "XMLHttpRequest" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"token\": \"{{fcmToken}}\"\n}"
+            },
+            "url": "{{baseUrl}}/api/v1/admin/notifications/unregister"
+          }
+        }
+      ]
+    }
+  ]
+}
