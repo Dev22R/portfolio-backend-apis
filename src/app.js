@@ -34,6 +34,7 @@ export async function buildApp(options = {}) {
     logger: buildLoggerOptions(env),
     trustProxy: env.TRUST_PROXY,
     bodyLimit: BODY_LIMIT_BYTES,
+    pluginTimeout: 20_000,
     requestIdHeader: 'x-request-id',
     genReqId(request) {
       const headerId = request.headers['x-request-id'];
