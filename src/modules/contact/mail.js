@@ -163,9 +163,7 @@ function buildPortfolioButton(safeSiteUrl) {
                     </v:roundrect>
                     <![endif]-->
                     <!--[if !mso]><!-->
-                    <a href="${escapedSiteUrl}" target="_blank" rel="noopener noreferrer" style="display:inline-block;padding:10px 22px;font-size:14px;font-weight:600;line-height:20px;color:#ffffff;background-color:#1e3a8a;border:1px solid #1e3a8a;border-radius:6px;text-decoration:none;">
-                      Visit Portfolio
-                    </a>
+                    
                     <!--<![endif]-->
                   </td>
                 </tr>
