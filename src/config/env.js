@@ -162,6 +162,7 @@ const envSchema = z
     ADMIN_PANEL_URL: z.string().url().default('http://localhost:5173'),
     PUSH_COLLAPSE_SECONDS: z.coerce.number().int().min(0).max(3600).default(10),
     PUSH_INCLUDE_PREVIEW: booleanString.default(true),
+    PUSH_MESSAGE_ACTION_MODE: z.enum(['visible', 'silent', 'off']).default('visible'),
   })
   .superRefine((data, ctx) => {
     const origins = data.CORS_ORIGINS.split(',')

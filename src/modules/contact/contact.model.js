@@ -33,6 +33,10 @@ const contactMessageSchema = new Schema(
       default: 'new',
       required: true,
     },
+    readAt: {
+      type: Date,
+      default: null,
+    },
     ipHash: {
       type: String,
       required: true,

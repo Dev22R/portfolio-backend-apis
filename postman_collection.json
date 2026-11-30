@@ -78,9 +78,132 @@
         },
         {
           "name": "List Contact Messages (Admin)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('List returns 200 with meta.unreadCount', function () {",
+                  "  pm.response.to.have.status(200);",
+                  "  const json = pm.response.json();",
+                  "  pm.expect(json).to.have.property('data');",
+                  "  pm.expect(json.meta).to.have.property('unreadCount');",
+                  "  if (Array.isArray(json.data) && json.data.length > 0) {",
+                  "    pm.collectionVariables.set('messageId', json.data[0].id);",
+                  "    pm.collectionVariables.set('messageIds', JSON.stringify(json.data.map(function (m) { return m.id; })));",
+                  "  }",
+                  "});"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
           "request": {
             "method": "GET",
             "url": "{{baseUrl}}/api/v1/admin/messages?page=1&limit=20"
+          }
+        },
+        {
+          "name": "Mark Message as Read (Admin)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Mark single read returns 200', function () {",
+                  "  pm.response.to.have.status(200);",
+                  "  const json = pm.response.json();",
+                  "  pm.expect(json.success).to.eql(true);",
+                  "  pm.expect(json.data.status).to.eql('read');",
+                  "});"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "PATCH",
+            "header": [{ "key": "X-Requested-With", "value": "XMLHttpRequest" }],
+            "url": "{{baseUrl}}/api/v1/admin/messages/read?id={{messageId}}"
+          }
+        },
+        {
+          "name": "Mark Messages as Read Bulk (Admin)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Bulk read returns 200 with counts', function () {",
+                  "  pm.response.to.have.status(200);",
+                  "  const json = pm.response.json();",
+                  "  pm.expect(json.success).to.eql(true);",
+                  "  pm.expect(json.data).to.have.all.keys('requested', 'matched', 'modified', 'alreadyRead', 'notFound', 'unreadCount');",
+                  "});"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "PATCH",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" },
+              { "key": "X-Requested-With", "value": "XMLHttpRequest" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"ids\": {{messageIds}}\n}"
+            },
+            "url": "{{baseUrl}}/api/v1/admin/messages/read/bulk"
+          }
+        },
+        {
+          "name": "Mark All Messages as Read (Admin)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Mark all read returns 200', function () {",
+                  "  pm.response.to.have.status(200);",
+                  "  const json = pm.response.json();",
+                  "  pm.expect(json.success).to.eql(true);",
+                  "  pm.expect(json.data).to.have.all.keys('modified', 'unreadCount');",
+                  "});"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "PATCH",
+            "header": [{ "key": "X-Requested-With", "value": "XMLHttpRequest" }],
+            "url": "{{baseUrl}}/api/v1/admin/messages/read/all"
+          }
+        },
+        {
+          "name": "Delete Single Message (Admin)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Delete single message returns 200', function () {",
+                  "  pm.response.to.have.status(200);",
+                  "  const json = pm.response.json();",
+                  "  pm.expect(json.success).to.eql(true);",
+                  "  pm.expect(json.data.deleted).to.eql(true);",
+                  "});"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "DELETE",
+            "header": [{ "key": "X-Requested-With", "value": "XMLHttpRequest" }],
+            "url": "{{baseUrl}}/api/v1/admin/messages?id={{messageId}}"
           }
         }
       ]
@@ -466,6 +589,67 @@
               "raw": "{\n  \"event\": \"delivered\",\n  \"email\": \"{{emailRecipient}}\",\n  \"message-id\": \"<sim-{{webhookTs}}@relay.brevo.com>\",\n  \"tags\": [\"{{emailLogTag}}\"],\n  \"ts_event\": {{webhookTs}}\n}"
             },
             "url": "{{baseUrl}}/api/v1/webhooks/brevo"
+          }
+        }
+      ]
+    },
+    {
+      "name": "Danger zone",
+      "description": "Destructive admin endpoints. Keep out of default collection runner order.",
+      "item": [
+        {
+          "name": "Bulk Delete Messages (Admin)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Bulk delete returns 200 with counts', function () {",
+                  "  pm.response.to.have.status(200);",
+                  "  const json = pm.response.json();",
+                  "  pm.expect(json.success).to.eql(true);",
+                  "  pm.expect(json.data).to.have.all.keys('requested', 'deleted', 'notFound', 'unreadCount');",
+                  "});"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" },
+              { "key": "X-Requested-With", "value": "XMLHttpRequest" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"ids\": {{messageIds}}\n}"
+            },
+            "url": "{{baseUrl}}/api/v1/admin/messages/delete/bulk"
+          }
+        },
+        {
+          "name": "Delete All Messages (Admin)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Delete all returns 200 and unreadCount 0', function () {",
+                  "  pm.response.to.have.status(200);",
+                  "  const json = pm.response.json();",
+                  "  pm.expect(json.success).to.eql(true);",
+                  "  pm.expect(json.data.unreadCount).to.eql(0);",
+                  "});"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "DELETE",
+            "header": [{ "key": "X-Requested-With", "value": "XMLHttpRequest" }],
+            "url": "{{baseUrl}}/api/v1/admin/messages/all?confirm=DELETE_ALL"
           }
         }
       ]

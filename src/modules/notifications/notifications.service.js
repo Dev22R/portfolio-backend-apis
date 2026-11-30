@@ -16,12 +16,16 @@ const PERMANENT_FCM_ERRORS = new Set([
 /** @type {Map<string, number>} */
 const lastPushByAdmin = new Map();
 
+/** @type {Map<string, number>} */
+const lastActionPushByAdmin = new Map();
+
 /**
  * Resets in-memory push throttle state (primarily for tests).
  * @returns {void}
  */
 export function resetPushThrottleState() {
   lastPushByAdmin.clear();
+  lastActionPushByAdmin.clear();
 }
 
 /**
@@ -385,5 +389,116 @@ export async function notifyNewContactMessage({ messageDoc, env, messaging, logg
     } catch {
       // ignore secondary failure
     }
+  }
+}
+
+/**
+ * Formats the visible notification body for an admin message management action.
+ * @param {'read_one' | 'read_multiple' | 'read_all' | 'delete_one' | 'delete_multiple' | 'delete_all'} action
+ * @param {number} count
+ * @returns {string}
+ */
+function formatMessageActionBody(action, count) {
+  switch (action) {
+    case 'read_one':
+      return '1 message marked as read';
+    case 'read_multiple':
+      return `${count} messages marked as read`;
+    case 'read_all':
+      return 'All messages marked as read';
+    case 'delete_one':
+      return '1 message deleted';
+    case 'delete_multiple':
+      return `${count} messages deleted`;
+    case 'delete_all':
+      return 'All messages deleted';
+    default:
+      return 'Messages updated';
+  }
+}
+
+/**
+ * Dispatches a single push notification to all enabled admin devices when messages are
+ * marked as read or deleted. Respects `PUSH_MESSAGE_ACTION_MODE` (`visible` | `silent` | `off`)
+ * and `PUSH_COLLAPSE_SECONDS`. Never throws and never includes message content or PII.
+ * @param {{
+ *   action: 'read_one' | 'read_multiple' | 'read_all' | 'delete_one' | 'delete_multiple' | 'delete_all',
+ *   count: number,
+ *   unreadCount: number,
+ *   env: import('../../config/env.js').Env,
+ *   messaging: any,
+ *   logger: import('fastify').FastifyBaseLogger
+ * }} params
+ * @returns {Promise<void>}
+ */
+export async function notifyMessagesChanged({
+  action,
+  count,
+  unreadCount,
+  env,
+  messaging,
+  logger,
+}) {
+  try {
+    if (count <= 0) {
+      return;
+    }
+
+    if (env.PUSH_MESSAGE_ACTION_MODE === 'off' || !env.PUSH_ENABLED || !messaging) {
+      return;
+    }
+
+    const admins = await AdminUserModel.find({
+      pushNotificationsEnabled: mongoose.trusted({ $ne: false }),
+    })
+      .select('_id')
+      .lean();
+
+    if (admins.length === 0) {
+      return;
+    }
+
+    const link = `${env.ADMIN_PANEL_URL.replace(/\/+$/, '')}/messages`;
+    const tag = `messages-changed-${action}`;
+
+    /** @type {Record<string, string>} */
+    const data = {
+      type: 'messages_changed',
+      action,
+      count: String(count),
+      unreadCount: String(unreadCount),
+      tag,
+      url: link,
+    };
+
+    if (env.PUSH_MESSAGE_ACTION_MODE === 'visible') {
+      data.title = 'Messages updated';
+      data.body = formatMessageActionBody(action, count);
+    }
+
+    const nowMs = Date.now();
+    const collapseMs = env.PUSH_COLLAPSE_SECONDS * 1000;
+
+    for (const admin of admins) {
+      const adminId = String(admin._id);
+      const throttleKey = `${adminId}:${action}`;
+      const lastSentAt = lastActionPushByAdmin.get(throttleKey) ?? 0;
+
+      if (collapseMs > 0 && nowMs - lastSentAt < collapseMs) {
+        continue;
+      }
+
+      lastActionPushByAdmin.set(throttleKey, nowMs);
+
+      await sendMulticastToAdmin({
+        adminId,
+        data,
+        link,
+        messaging,
+        logger,
+      });
+    }
+  } catch (err) {
+    logger.error({ err, action, count }, 'Failed to dispatch messages_changed push notification');
   }
 }

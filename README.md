@@ -186,9 +186,61 @@ All API routes are prefixed with `/api/v1`. State-changing cookie-authenticated 
   ```
 
 - `GET /api/v1/admin/messages` (Admin)
-  Query params: `page` (default `1`), `limit` (max `50`, default `20`), `status` (`new|read|archived`), `search`, `from`, `to`.
+  Query params: `page` (default `1`), `limit` (max `50`, default `20`), `status` (`new|read|archived`), `search`, `from`, `to`. Includes `meta.unreadCount`.
   ```bash
   curl "http://localhost:4000/api/v1/admin/messages?page=1&limit=20&status=new" -b cookies.txt
+  ```
+
+- `PATCH /api/v1/admin/messages/read?id=<messageId>` (Admin + CSRF)
+  Marks one message as read (idempotent).
+  ```bash
+  curl -X PATCH "http://localhost:4000/api/v1/admin/messages/read?id=<messageId>" \
+    -b cookies.txt \
+    -H "X-Requested-With: XMLHttpRequest"
+  ```
+
+- `PATCH /api/v1/admin/messages/read/bulk` (Admin + CSRF)
+  Marks 1–100 deduplicated messages as read in one bulk update.
+  ```bash
+  curl -X PATCH http://localhost:4000/api/v1/admin/messages/read/bulk \
+    -b cookies.txt \
+    -H "Content-Type: application/json" \
+    -H "X-Requested-With: XMLHttpRequest" \
+    -d '{"ids":["<id1>","<id2>"]}'
+  ```
+
+- `PATCH /api/v1/admin/messages/read/all` (Admin + CSRF)
+  Marks all unread messages as read.
+  ```bash
+  curl -X PATCH http://localhost:4000/api/v1/admin/messages/read/all \
+    -b cookies.txt \
+    -H "X-Requested-With: XMLHttpRequest"
+  ```
+
+- `DELETE /api/v1/admin/messages?id=<messageId>` (Admin + CSRF)
+  Deletes a single message (preserves related `EmailLog` entries).
+  ```bash
+  curl -X DELETE "http://localhost:4000/api/v1/admin/messages?id=<messageId>" \
+    -b cookies.txt \
+    -H "X-Requested-With: XMLHttpRequest"
+  ```
+
+- `POST /api/v1/admin/messages/delete/bulk` (Admin + CSRF)
+  Deletes 1–100 deduplicated messages. Uses `POST` instead of `DELETE`-with-body because many proxies, hosts, and HTTP clients drop or reject request bodies on `DELETE`.
+  ```bash
+  curl -X POST http://localhost:4000/api/v1/admin/messages/delete/bulk \
+    -b cookies.txt \
+    -H "Content-Type: application/json" \
+    -H "X-Requested-With: XMLHttpRequest" \
+    -d '{"ids":["<id1>","<id2>"]}'
+  ```
+
+- `DELETE /api/v1/admin/messages/all?confirm=DELETE_ALL` (Admin + CSRF, Destructive)
+  Deletes all messages. Requires exact `?confirm=DELETE_ALL` query parameter.
+  ```bash
+  curl -X DELETE "http://localhost:4000/api/v1/admin/messages/all?confirm=DELETE_ALL" \
+    -b cookies.txt \
+    -H "X-Requested-With: XMLHttpRequest"
   ```
 
 ### Admin Auth

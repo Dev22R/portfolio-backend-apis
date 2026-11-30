@@ -1,6 +1,7 @@
 import mongoose from 'mongoose';
 import { NotFoundError } from '../../utils/errors.js';
 import { stripHeaderNewlines } from '../../utils/sanitize.js';
+import { ContactMessageModel } from '../contact/contact.model.js';
 import { EmailLogModel, SuppressedEmailModel } from './emails.model.js';
 import {
   BREVO_EVENT_MAP,
@@ -189,11 +190,27 @@ export async function listAdminEmails(query) {
     EmailLogModel.countDocuments(filter),
   ]);
 
+  const relatedMsgIds = docs
+    .map((doc) => doc.relatedContactMessageId)
+    .filter(Boolean);
+
+  const existingMsgs =
+    relatedMsgIds.length > 0
+      ? await ContactMessageModel.find({
+          _id: mongoose.trusted({ $in: relatedMsgIds }),
+        })
+          .select('_id')
+          .lean()
+      : [];
+
+  const existingMsgIdSet = new Set(existingMsgs.map((m) => String(m._id)));
+
   const data = docs.map((doc) => {
     const lastEvt =
       Array.isArray(doc.events) && doc.events.length > 0
         ? doc.events[doc.events.length - 1]
         : null;
+    const rawRelatedId = doc.relatedContactMessageId ? String(doc.relatedContactMessageId) : null;
 
     return {
       id: String(doc._id),
@@ -205,9 +222,8 @@ export async function listAdminEmails(query) {
       sentAt: doc.sentAt ? new Date(doc.sentAt).toISOString() : null,
       deliveredAt: doc.deliveredAt ? new Date(doc.deliveredAt).toISOString() : null,
       attempts: doc.attempts,
-      relatedContactMessageId: doc.relatedContactMessageId
-        ? String(doc.relatedContactMessageId)
-        : null,
+      relatedContactMessageId:
+        rawRelatedId && existingMsgIdSet.has(rawRelatedId) ? rawRelatedId : null,
       lastEvent: lastEvt
         ? {
             event: lastEvt.event,
@@ -242,6 +258,14 @@ export async function getAdminEmailById(id) {
     throw new NotFoundError('Email log not found', 'EMAIL_LOG_NOT_FOUND');
   }
 
+  let relatedContactMessageId = null;
+  if (doc.relatedContactMessageId) {
+    const exists = await ContactMessageModel.exists({ _id: doc.relatedContactMessageId });
+    if (exists) {
+      relatedContactMessageId = String(doc.relatedContactMessageId);
+    }
+  }
+
   return {
     id: String(doc._id),
     type: doc.type,
@@ -253,9 +277,7 @@ export async function getAdminEmailById(id) {
     providerTag: doc.providerTag,
     smtpResponse: doc.smtpResponse || '',
     errorMessage: doc.errorMessage || '',
-    relatedContactMessageId: doc.relatedContactMessageId
-      ? String(doc.relatedContactMessageId)
-      : null,
+    relatedContactMessageId,
     attempts: doc.attempts,
     sentAt: doc.sentAt ? new Date(doc.sentAt).toISOString() : null,
     deliveredAt: doc.deliveredAt ? new Date(doc.deliveredAt).toISOString() : null,

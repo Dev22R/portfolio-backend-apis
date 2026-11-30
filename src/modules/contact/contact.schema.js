@@ -63,6 +63,7 @@ export const adminMessageItemSchema = z.object({
   subject: z.string(),
   message: z.string(),
   status: z.enum(['new', 'read', 'archived']),
+  readAt: z.string().nullable().optional(),
   confirmationEmail: z.enum(['pending', 'sent', 'failed', 'skipped']),
   emailStatus: z.string().optional(),
   pushNotification: z.enum(['pending', 'sent', 'failed', 'skipped']),
@@ -77,5 +78,89 @@ export const adminMessagesResponseSchema = z.object({
     limit: z.number(),
     total: z.number(),
     totalPages: z.number(),
+  }),
+  meta: z.object({
+    unreadCount: z.number(),
+  }),
+});
+
+const objectIdStringSchema = z
+  .string()
+  .trim()
+  .regex(/^[a-f\d]{24}$/i, 'Invalid message ID');
+
+export const adminMessageIdQuerySchema = z
+  .object({
+    id: objectIdStringSchema,
+  })
+  .strict();
+
+export const adminMessageBulkIdsBodySchema = z
+  .object({
+    ids: z
+      .array(objectIdStringSchema)
+      .min(1, 'At least 1 message ID is required')
+      .max(100, 'At most 100 message IDs are allowed')
+      .transform((ids) => [...new Set(ids)]),
+  })
+  .strict();
+
+export const adminDeleteAllMessagesQuerySchema = z
+  .object({
+    confirm: z.literal('DELETE_ALL'),
+  })
+  .strict();
+
+export const adminSingleReadResponseSchema = z.object({
+  success: z.literal(true),
+  data: z.object({
+    id: z.string(),
+    status: z.literal('read'),
+  }),
+});
+
+export const adminBulkReadResponseSchema = z.object({
+  success: z.literal(true),
+  data: z.object({
+    requested: z.number(),
+    matched: z.number(),
+    modified: z.number(),
+    alreadyRead: z.number(),
+    notFound: z.array(z.string()),
+    unreadCount: z.number(),
+  }),
+});
+
+export const adminAllReadResponseSchema = z.object({
+  success: z.literal(true),
+  data: z.object({
+    modified: z.number(),
+    unreadCount: z.number(),
+  }),
+});
+
+export const adminSingleDeleteResponseSchema = z.object({
+  success: z.literal(true),
+  data: z.object({
+    id: z.string(),
+    deleted: z.literal(true),
+  }),
+});
+
+export const adminBulkDeleteResponseSchema = z.object({
+  success: z.literal(true),
+  data: z.object({
+    requested: z.number(),
+    deleted: z.number(),
+    notFound: z.array(z.string()),
+    unreadCount: z.number(),
+  }),
+});
+
+export const adminAllDeleteResponseSchema = z.object({
+  success: z.literal(true),
+  data: z.object({
+    deleted: z.number(),
+    unreadCount: z.literal(0),
   }),
 });
