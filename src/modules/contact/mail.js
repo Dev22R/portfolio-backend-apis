@@ -23,7 +23,6 @@ export function buildContactConfirmationEmail({ name, siteUrl }) {
     '',
     'Best regards,',
     'Devendra Mukati',
-    siteUrl,
   ].join('\n');
 
   const html = `<!DOCTYPE html>
@@ -47,7 +46,6 @@ export function buildContactConfirmationEmail({ name, siteUrl }) {
               <p style="margin:0;font-size:14px;color:#374151;">
                 Best regards,<br />
                 <strong>Devendra Mukati</strong><br />
-                <a href="${escapedSiteUrl}" style="color:#2563eb;text-decoration:none;">${escapedSiteUrl}</a>
               </p>
             </td>
           </tr>
