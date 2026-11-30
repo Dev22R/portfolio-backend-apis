@@ -107,16 +107,19 @@ export async function sendContactConfirmationEmail({ messageDoc, env, mailer, lo
       siteUrl: env.SITE_URL,
     });
 
-    await mailer.sendMail({
+    const sendResult = await mailer.sendMail({
       to: messageDoc.email,
       subject: mail.subject,
       text: mail.text,
       html: mail.html,
+      type: 'contact_confirmation',
+      toName: messageDoc.name,
+      relatedContactMessageId: messageDoc._id,
     });
 
     await ContactMessageModel.updateOne(
       { _id: messageDoc._id },
-      { $set: { confirmationEmail: 'sent' } },
+      { $set: { confirmationEmail: sendResult?.skipped ? 'skipped' : 'sent' } },
     );
   } catch (err) {
     logger.error(

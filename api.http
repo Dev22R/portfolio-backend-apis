@@ -161,3 +161,22 @@ Content-Type: application/json
   "otp": "123456",
   "newPassword": "NewStrong12+CharPassword!"
 }
+
+### List Email Logs (Admin)
+GET {{api}}/admin/emails?page=1&limit=20
+
+### Email Delivery Stats (Admin)
+GET {{api}}/admin/emails/stats
+
+### Brevo Webhook Simulation (Provider-only)
+POST {{api}}/webhooks/brevo
+Content-Type: application/json
+Authorization: Bearer replace-with-at-least-32-chars-random-brevo-webhook-secret
+
+{
+  "event": "delivered",
+  "email": "jane@example.com",
+  "message-id": "<20261130.123@relay.brevo.com>",
+  "tags": ["log_000000000000000000000000"],
+  "ts_event": 1796030000
+}

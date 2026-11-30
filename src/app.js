@@ -8,6 +8,7 @@ import { buildLoggerOptions } from './config/logger.js';
 import { authRoutes } from './modules/auth/auth.routes.js';
 import { adminAnalyticsRoutes, publicTrackRoutes } from './modules/analytics/analytics.routes.js';
 import { adminContactRoutes, publicContactRoutes } from './modules/contact/contact.routes.js';
+import { adminEmailsRoutes, brevoWebhookRoutes } from './modules/emails/emails.routes.js';
 import { adminNotificationsRoutes } from './modules/notifications/notifications.routes.js';
 import { adminStatusRoutes, publicStatusRoutes } from './modules/status/status.routes.js';
 import { ensureSeededStatus } from './modules/status/status.service.js';
@@ -117,6 +118,7 @@ export async function buildApp(options = {}) {
       await api.register(publicStatusRoutes, { env });
       await api.register(publicContactRoutes, { env, mailer });
       await api.register(publicTrackRoutes, { env });
+      await api.register(brevoWebhookRoutes, { env });
       await api.register(authRoutes, { env, mailer });
 
       // Deny-by-default admin scope: EVERY route under /api/v1/admin requires verifyAdmin + verifyCsrf
@@ -127,6 +129,7 @@ export async function buildApp(options = {}) {
 
           await adminApi.register(adminStatusRoutes);
           await adminApi.register(adminContactRoutes, { env, mailer });
+          await adminApi.register(adminEmailsRoutes);
           await adminApi.register(adminAnalyticsRoutes, { env });
           await adminApi.register(adminNotificationsRoutes, { env });
         },

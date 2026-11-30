@@ -42,6 +42,8 @@ export function createTestEnv(mongoUri, overrides = {}) {
     OTP_SECRET: 'test-otp-hmac-secret-key-at-least-32-characters-long-123',
     OTP_EXPIRY_MINUTES: '10',
     ADMIN_EMAIL: TEST_ADMIN_EMAIL,
+    BREVO_WEBHOOK_SECRET: 'test-brevo-webhook-secret-key-at-least-32-characters-xyz',
+    EMAIL_LOG_RETENTION_DAYS: '90',
     RATE_LIMIT_GLOBAL_MAX: '200',
     RATE_LIMIT_GLOBAL_WINDOW_MS: '900000',
     RATE_LIMIT_CONTACT_MAX: '5',

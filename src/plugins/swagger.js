@@ -34,6 +34,8 @@ async function swaggerPlugin(fastify, { env }) {
         { name: 'Auth', description: 'Admin authentication' },
         { name: 'Analytics', description: 'Visitor tracking & admin analytics' },
         { name: 'Notifications', description: 'Admin FCM web push notifications' },
+        { name: 'Emails', description: 'Admin email delivery logs & stats' },
+        { name: 'Webhooks', description: 'Provider-only webhook endpoints' },
       ],
     },
     transform: jsonSchemaTransform,

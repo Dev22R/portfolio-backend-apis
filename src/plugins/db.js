@@ -2,6 +2,7 @@ import fp from 'fastify-plugin';
 import mongoose from 'mongoose';
 import { configureAnalyticsTtlIndexes } from '../modules/analytics/analytics.model.js';
 import { configureContactTtlIndex } from '../modules/contact/contact.model.js';
+import { configureEmailLogTtlIndex } from '../modules/emails/emails.model.js';
 
 /**
  * Connects to MongoDB with Mongoose and registers graceful disconnect on server close.
@@ -15,6 +16,7 @@ async function dbPlugin(fastify, { env }) {
 
   configureContactTtlIndex(env.CONTACT_MESSAGE_TTL_DAYS);
   configureAnalyticsTtlIndexes(env.RETENTION_DAYS);
+  configureEmailLogTtlIndex(env.EMAIL_LOG_RETENTION_DAYS);
 
   if (mongoose.connection.readyState === 0) {
     await mongoose.connect(env.MONGODB_URI, {

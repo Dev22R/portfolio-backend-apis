@@ -68,6 +68,30 @@ To configure **Brevo SMTP** (or any SMTP provider):
    npm run mail:test
    ```
 
+### 3.1 Brevo Webhook & Email Delivery Logs
+
+Every outgoing email (`contact_confirmation` and `admin_otp`) is recorded in the `EmailLog` MongoDB collection (without ever storing email bodies or OTPs) and tagged with `X-Mailin-Tag: log_<EmailLog_id>`.
+
+#### Registering the Webhook in Brevo
+1. Set `BREVO_WEBHOOK_SECRET` in `.env` (generate with `npm run env:generate-secrets`).
+2. In **Brevo Dashboard → Transactional → Settings → Webhook → Add a new webhook**:
+   - **URL:** `https://your-backend-domain.com/api/v1/webhooks/brevo/<YOUR_BREVO_WEBHOOK_SECRET>` *(or use `https://your-backend-domain.com/api/v1/webhooks/brevo` if configuring a Bearer header)*.
+   - **Events to select:** `Sent` (`request`), `Delivered`, `Deferred`, `Soft bounce`, `Hard bounce`, `Blocked`, `Spam`, `Invalid email`, `Error`.
+3. *(Optional)* Set `WEBHOOK_IP_ALLOWLIST=1.179.112.0/20,172.246.240.0/20` to restrict webhook calls to Brevo's officially published IP ranges.
+
+#### Testing Webhooks Locally
+Expose port `4000` with a tunnel such as `cloudflared` or `ngrok`:
+```bash
+cloudflared tunnel --url http://localhost:4000
+# or: ngrok http 4000
+```
+Then register `https://<tunnel-domain>/api/v1/webhooks/brevo/<BREVO_WEBHOOK_SECRET>` in Brevo's webhook settings.
+
+#### Admin Email Log Endpoints
+- `GET /api/v1/admin/emails` — Paginated email logs (`type`, `status`, `search`, `from`, `to`).
+- `GET /api/v1/admin/emails/stats` — Counts by status & type, delivery/bounce rates, spam count, and 24h failures.
+- `GET /api/v1/admin/emails/:id` — Full log detail and event timeline.
+
 ### 4. Seed the Admin User
 
 Set `ADMIN_EMAIL` and `ADMIN_PASSWORD` (minimum 12 characters) in `.env`, then run:

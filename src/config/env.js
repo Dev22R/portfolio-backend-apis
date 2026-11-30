@@ -90,6 +90,19 @@ const envSchema = z
       .optional()
       .transform((v) => (v && v.trim().length > 0 ? v.trim().toLowerCase() : undefined))
       .refine((v) => !v || z.string().email().safeParse(v).success, 'ADMIN_EMAIL must be a valid email'),
+    BREVO_WEBHOOK_SECRET: z
+      .string()
+      .optional()
+      .transform((v) => (v && v.trim().length > 0 ? v.trim() : undefined))
+      .refine(
+        (v) => !v || v.length >= 32,
+        'BREVO_WEBHOOK_SECRET must be at least 32 characters long',
+      ),
+    WEBHOOK_IP_ALLOWLIST: z
+      .string()
+      .optional()
+      .transform((v) => (v && v.trim().length > 0 ? v.trim() : undefined)),
+    EMAIL_LOG_RETENTION_DAYS: z.coerce.number().int().min(1).max(3650).default(90),
 
     RATE_LIMIT_GLOBAL_MAX: z.coerce.number().int().positive().default(100),
     RATE_LIMIT_GLOBAL_WINDOW_MS: z.coerce.number().int().positive().default(900_000),
@@ -250,6 +263,20 @@ const envSchema = z
               message: `${key} cannot use a placeholder value in production`,
             });
           }
+        }
+
+        if (!data.BREVO_WEBHOOK_SECRET) {
+          ctx.addIssue({
+            code: z.ZodIssueCode.custom,
+            path: ['BREVO_WEBHOOK_SECRET'],
+            message: 'BREVO_WEBHOOK_SECRET is required in production when mail is enabled',
+          });
+        } else if (looksLikePlaceholder(data.BREVO_WEBHOOK_SECRET)) {
+          ctx.addIssue({
+            code: z.ZodIssueCode.custom,
+            path: ['BREVO_WEBHOOK_SECRET'],
+            message: 'BREVO_WEBHOOK_SECRET cannot use a placeholder value in production',
+          });
         }
       }
     }

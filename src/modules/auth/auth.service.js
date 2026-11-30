@@ -336,6 +336,7 @@ export async function requestAdminPasswordReset({ email, env, mailer, logger }) 
       subject: 'Admin Password Reset Code',
       text,
       html,
+      type: 'admin_otp',
     });
   } catch (err) {
     logger.error({ err }, 'Failed to send admin password reset OTP email');

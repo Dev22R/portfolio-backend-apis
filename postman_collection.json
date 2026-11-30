@@ -384,6 +384,91 @@
           }
         }
       ]
+    },
+    {
+      "name": "Email Logs & Brevo Webhook",
+      "item": [
+        {
+          "name": "1. List Email Logs (Admin)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('List email logs returns 200', function () {",
+                  "  pm.response.to.have.status(200);",
+                  "  const body = pm.response.json();",
+                  "  if (body.data && body.data.length > 0) {",
+                  "    pm.environment.set('emailLogId', body.data[0].id);",
+                  "    pm.environment.set('emailLogTag', 'log_' + body.data[0].id);",
+                  "    pm.environment.set('emailRecipient', body.data[0].toEmail);",
+                  "  }",
+                  "});"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/api/v1/admin/emails?page=1&limit=20"
+          }
+        },
+        {
+          "name": "2. Email Delivery Stats (Admin)",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/api/v1/admin/emails/stats"
+          }
+        },
+        {
+          "name": "3. Email Log Detail (Admin)",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/api/v1/admin/emails/{{emailLogId}}"
+          }
+        },
+        {
+          "name": "4. Simulate Brevo Webhook (delivered)",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "exec": [
+                  "if (!pm.environment.get('emailLogTag')) {",
+                  "  pm.environment.set('emailLogTag', 'log_000000000000000000000000');",
+                  "}",
+                  "pm.environment.set('webhookTs', Math.floor(Date.now() / 1000));"
+                ],
+                "type": "text/javascript"
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Webhook accepted (200)', function () {",
+                  "  pm.response.to.have.status(200);",
+                  "});"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" },
+              { "key": "Authorization", "value": "Bearer {{brevoWebhookSecret}}" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"event\": \"delivered\",\n  \"email\": \"{{emailRecipient}}\",\n  \"message-id\": \"<sim-{{webhookTs}}@relay.brevo.com>\",\n  \"tags\": [\"{{emailLogTag}}\"],\n  \"ts_event\": {{webhookTs}}\n}"
+            },
+            "url": "{{baseUrl}}/api/v1/webhooks/brevo"
+          }
+        }
+      ]
     }
   ]
 }

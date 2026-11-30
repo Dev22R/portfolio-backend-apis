@@ -81,6 +81,9 @@ Complete inventory of every environment variable used across `/backend`, `/admin
 | `OTP_SECRET` | **Always** | `auth.service.js` | String (`>= 32` chars) | `<48-byte-base64>` | None | `npm run env:generate-secrets` | **Secret** | HMAC-SHA256 key for hashing 6-digit admin reset OTPs. |
 | `OTP_EXPIRY_MINUTES` | Optional | `auth.service.js` | Integer (`5-15`) | `10` | `10` | Minutes | Public | Admin OTP validity window. |
 | `ADMIN_EMAIL` | Seed & `mail:test` | `seed-admin.js`, `mail-test.js` | Valid email | `admin@example.com` | `undefined` | Your admin email | Public | Target for `npm run seed:admin` and `npm run mail:test`. |
+| `BREVO_WEBHOOK_SECRET` | Production (when mail enabled) | `emails.routes.js` | String (`>= 32` chars) | `<48-byte-base64>` | `undefined` | `npm run env:generate-secrets` | **Secret** | Passed as `Authorization: Bearer` or `:secret` path segment. |
+| `WEBHOOK_IP_ALLOWLIST` | Optional | `emails.routes.js` | Comma-separated CIDRs | `1.179.112.0/20,172.246.240.0/20` | `undefined` | Brevo official IP ranges doc | Public | Empty = disabled. Verified behind `TRUST_PROXY`. |
+| `EMAIL_LOG_RETENTION_DAYS` | Optional | `db.js`, `emails.model.js` | Integer (`1-3650`) | `90` | `90` | Days | Public | Auto-deletes `EmailLog` records via MongoDB TTL index. |
 
 ---
 

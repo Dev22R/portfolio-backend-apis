@@ -1,6 +1,7 @@
 import { waitUntil } from '@vercel/functions';
 import mongoose from 'mongoose';
 import { hashIp } from '../../utils/hash.js';
+import { EmailLogModel } from '../emails/emails.model.js';
 import { notifyNewContactMessage } from '../notifications/notifications.service.js';
 import { ContactMessageModel } from './contact.model.js';
 import { sendContactConfirmationEmail } from './mail.js';
@@ -147,18 +148,43 @@ export async function listAdminMessages(query) {
     ContactMessageModel.countDocuments(filter),
   ]);
 
-  const data = docs.map((doc) => ({
-    id: String(doc._id),
-    name: doc.name,
-    email: doc.email,
-    subject: doc.subject,
-    message: doc.message,
-    status: doc.status,
-    confirmationEmail: doc.confirmationEmail ?? 'skipped',
-    pushNotification: doc.pushNotification ?? 'skipped',
-    userAgent: doc.userAgent,
-    createdAt: new Date(doc.createdAt).toISOString(),
-  }));
+  const msgIds = docs.map((d) => d._id);
+  const emailLogs =
+    msgIds.length > 0
+      ? await EmailLogModel.find({
+          relatedContactMessageId: mongoose.trusted({ $in: msgIds }),
+        })
+          .sort({ createdAt: -1 })
+          .select('relatedContactMessageId status')
+          .lean()
+      : [];
+
+  /** @type {Map<string, string>} */
+  const emailStatusByMsgId = new Map();
+  for (const log of emailLogs) {
+    const key = String(log.relatedContactMessageId);
+    if (!emailStatusByMsgId.has(key)) {
+      emailStatusByMsgId.set(key, log.status);
+    }
+  }
+
+  const data = docs.map((doc) => {
+    const id = String(doc._id);
+    const confirmationEmail = doc.confirmationEmail ?? 'skipped';
+    return {
+      id,
+      name: doc.name,
+      email: doc.email,
+      subject: doc.subject,
+      message: doc.message,
+      status: doc.status,
+      confirmationEmail,
+      emailStatus: emailStatusByMsgId.get(id) ?? confirmationEmail,
+      pushNotification: doc.pushNotification ?? 'skipped',
+      userAgent: doc.userAgent,
+      createdAt: new Date(doc.createdAt).toISOString(),
+    };
+  });
 
   const totalPages = total === 0 ? 0 : Math.ceil(total / query.limit);
 

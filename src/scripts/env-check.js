@@ -17,6 +17,7 @@ function runEnvCheck() {
       ['IP_HASH_SALT', 'PASS (>= 32 chars)'],
       ['OTP_SECRET', 'PASS (>= 32 chars)'],
       ['SMTP_* / MAIL_FROM', env.isMailConfigured ? 'PASS (configured)' : 'DISABLED (not configured)'],
+      ['BREVO_WEBHOOK_SECRET', env.BREVO_WEBHOOK_SECRET ? 'PASS (>= 32 chars)' : 'DISABLED (webhook off)'],
       ['PUSH_ENABLED', env.PUSH_ENABLED ? 'ENABLED (credentials validated)' : 'DISABLED'],
     ];
 

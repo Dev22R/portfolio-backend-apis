@@ -64,6 +64,7 @@ export const adminMessageItemSchema = z.object({
   message: z.string(),
   status: z.enum(['new', 'read', 'archived']),
   confirmationEmail: z.enum(['pending', 'sent', 'failed', 'skipped']),
+  emailStatus: z.string().optional(),
   pushNotification: z.enum(['pending', 'sent', 'failed', 'skipped']),
   userAgent: z.string(),
   createdAt: z.string(),

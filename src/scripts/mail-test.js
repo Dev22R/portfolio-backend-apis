@@ -27,6 +27,7 @@ async function runMailTest() {
       subject: 'SMTP Test - Portfolio Backend',
       text: 'Your SMTP configuration is working properly.',
       html: '<p>Your SMTP configuration is working properly.</p>',
+      skipLog: true,
     });
     console.log('PASS: SMTP verified and test email sent.');
     process.exit(0);
