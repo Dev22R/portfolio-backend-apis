@@ -15,6 +15,21 @@ const recipientEmailSchema = z
 export { escapeHtml };
 
 /**
+ * Parses `"Display Name <email@domain.com>"` or `"email@domain.com"` for Brevo HTTP API.
+ * @param {string} mailFrom
+ * @returns {{ name?: string, email: string }}
+ */
+function parseMailFrom(mailFrom) {
+  const match = mailFrom.match(/^(?:"?([^"<]+)"?\s*)?<([^>]+)>$/);
+  if (match && match[2]) {
+    const email = match[2].trim();
+    const name = match[1]?.trim();
+    return name ? { name, email } : { email };
+  }
+  return { email: mailFrom.trim() };
+}
+
+/**
  * @typedef {Object} SendMailOptions
  * @property {string} to
  * @property {string} subject
@@ -34,8 +49,9 @@ export { escapeHtml };
  */
 
 /**
- * Creates a shared, lazily-initialized Nodemailer mailer instance that automatically
- * records every outgoing email in `EmailLog` (without ever storing body or OTPs).
+ * Creates a shared mailer instance that uses Brevo's HTTPS API (port 443, Render-free compatible)
+ * when `BREVO_API_KEY` is set, or Nodemailer SMTP otherwise.
+ * Automatically records every outgoing email in `EmailLog` without storing body or OTPs.
  * @param {import('../config/env.js').Env} env - Validated environment configuration.
  * @returns {Mailer} Shared mailer instance.
  */
@@ -43,12 +59,20 @@ export function createMailer(env) {
   /** @type {import('nodemailer').Transporter | null} */
   let transporter = null;
 
-  function isEnabled() {
+  function isUsingBrevoApi() {
+    return Boolean(env.BREVO_API_KEY && env.MAIL_FROM);
+  }
+
+  function isUsingSmtp() {
     return Boolean(env.SMTP_HOST && env.SMTP_USER && env.SMTP_PASS && env.MAIL_FROM);
   }
 
+  function isEnabled() {
+    return isUsingBrevoApi() || isUsingSmtp();
+  }
+
   function getTransporter() {
-    if (!isEnabled()) {
+    if (!isUsingSmtp()) {
       throw new Error('SMTP email service is not configured');
     }
     if (!transporter) {
@@ -68,6 +92,45 @@ export function createMailer(env) {
     return transporter;
   }
 
+  /**
+   * Sends an email via Brevo's HTTPS REST API (port 443).
+   * @param {{ to: string, toName: string, subject: string, text: string, html: string, providerTag: string }} params
+   * @returns {Promise<{ messageId: string | null, response: string }>}
+   */
+  async function sendViaBrevoApi({ to, toName, subject, text, html, providerTag }) {
+    const sender = parseMailFrom(env.MAIL_FROM ?? '');
+    const res = await fetch('https://api.brevo.com/v3/smtp/email', {
+      method: 'POST',
+      headers: {
+        accept: 'application/json',
+        'content-type': 'application/json',
+        'api-key': env.BREVO_API_KEY ?? '',
+      },
+      body: JSON.stringify({
+        sender,
+        to: [{ email: to, ...(toName ? { name: toName } : {}) }],
+        subject,
+        htmlContent: html,
+        textContent: text,
+        tags: [providerTag],
+      }),
+      signal: AbortSignal.timeout(8_000),
+    });
+
+    const data = /** @type {{ messageId?: string, message?: string } | null} */ (
+      await res.json().catch(() => null)
+    );
+
+    if (!res.ok) {
+      throw new Error(`Brevo API ${res.status}: ${data?.message || res.statusText}`);
+    }
+
+    return {
+      messageId: typeof data?.messageId === 'string' ? data.messageId.trim() : null,
+      response: `${res.status} Brevo HTTP API`,
+    };
+  }
+
   return {
     isEnabled,
 
@@ -81,6 +144,10 @@ export function createMailer(env) {
       relatedContactMessageId = null,
       skipLog = false,
     }) {
+      if (!isEnabled()) {
+        throw new Error('Email service is not configured');
+      }
+
       const safeTo = recipientEmailSchema.parse(to);
       if (/[\r\n\0]/.test(subject)) {
         throw new Error('Invalid characters in email subject');
@@ -130,20 +197,35 @@ export function createMailer(env) {
       }
 
       try {
-        const info = await getTransporter().sendMail({
-          from: env.MAIL_FROM,
-          to: safeTo,
-          subject: safeSubject,
-          text,
-          html,
-          headers: {
-            'X-Mailin-Tag': providerTag,
-          },
-        });
+        /** @type {string | null} */
+        let messageId = null;
+        let smtpResponse = '';
 
-        const messageId = typeof info?.messageId === 'string' ? info.messageId.trim() : null;
-        const smtpResponse =
-          typeof info?.response === 'string' ? info.response.slice(0, 300) : '';
+        if (isUsingBrevoApi()) {
+          const apiResult = await sendViaBrevoApi({
+            to: safeTo,
+            toName,
+            subject: safeSubject,
+            text,
+            html,
+            providerTag,
+          });
+          messageId = apiResult.messageId;
+          smtpResponse = apiResult.response.slice(0, 300);
+        } else {
+          const info = await getTransporter().sendMail({
+            from: env.MAIL_FROM,
+            to: safeTo,
+            subject: safeSubject,
+            text,
+            html,
+            headers: {
+              'X-Mailin-Tag': providerTag,
+            },
+          });
+          messageId = typeof info?.messageId === 'string' ? info.messageId.trim() : null;
+          smtpResponse = typeof info?.response === 'string' ? info.response.slice(0, 300) : '';
+        }
 
         if (dbConnected) {
           await EmailLogModel.updateOne(
@@ -165,7 +247,7 @@ export function createMailer(env) {
           ...(messageId ? { messageId } : {}),
         };
       } catch (err) {
-        const rawMsg = err instanceof Error ? err.message : 'SMTP send failed';
+        const rawMsg = err instanceof Error ? err.message : 'Email send failed';
         const safeErrMsg = stripHeaderNewlines(rawMsg).slice(0, 300);
 
         if (dbConnected) {
@@ -185,6 +267,16 @@ export function createMailer(env) {
     },
 
     async verify() {
+      if (isUsingBrevoApi()) {
+        const res = await fetch('https://api.brevo.com/v3/account', {
+          headers: { accept: 'application/json', 'api-key': env.BREVO_API_KEY ?? '' },
+          signal: AbortSignal.timeout(8_000),
+        });
+        if (!res.ok) {
+          throw new Error(`Brevo API verification failed (${res.status})`);
+        }
+        return true;
+      }
       return getTransporter().verify();
     },
   };

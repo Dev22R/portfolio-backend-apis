@@ -71,7 +71,8 @@ Complete inventory of every environment variable used across `/backend`, `/admin
 
 | Variable | Required? | Used by | Type & Format | Example Value | Default | How to Get / Generate | Security Level | Notes & Gotchas |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| `SMTP_HOST` | Production (when mail enabled) | `mailer.js` | Hostname | `smtp-relay.brevo.com` | `undefined` | Brevo → SMTP & API | Public | App boots in dev even if unset; OTP returns 503 if unset. |
+| `BREVO_API_KEY` | Recommended on Render Free | `mailer.js` | String (`xkeysib-...`) | `xkeysib-xxxx` | `undefined` | Brevo → SMTP & API → API Keys | **Secret** | Uses HTTPS port 443 (bypasses Render Free SMTP port blocks). |
+| `SMTP_HOST` | Prod (if no `BREVO_API_KEY`) | `mailer.js` | Hostname | `smtp-relay.brevo.com` | `undefined` | Brevo → SMTP & API | Public | App boots in dev even if unset; OTP returns 503 if unset. |
 | `SMTP_PORT` | Optional | `mailer.js` | Integer (`1-65535`) | `587` | `587` | Brevo → SMTP & API | Public | `587` for STARTTLS (`SMTP_SECURE=false`), `465` for TLS (`true`). |
 | `SMTP_SECURE` | Optional | `mailer.js` | Boolean string | `false` | `false` | Match `SMTP_PORT` | Public | `false` for port 587, `true` for port 465. |
 | `SMTP_USER` | Production (when mail enabled) | `mailer.js` | String | `7a1b2c001@smtp-brevo.com` | `undefined` | Brevo → SMTP & API | **Secret** | SMTP login username. |

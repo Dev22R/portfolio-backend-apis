@@ -32,6 +32,8 @@ export function buildLoggerOptions(env) {
         '*.resetOtpHash',
         '*.smtpPass',
         '*.pass',
+        '*.apiKey',
+        '*.brevoApiKey',
         '*.token',
         '*.fcmToken',
         '*.refreshToken',

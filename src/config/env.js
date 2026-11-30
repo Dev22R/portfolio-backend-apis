@@ -64,6 +64,10 @@ const envSchema = z
       .transform((v) => (v && v.trim().length > 0 ? v.trim() : undefined)),
     COOKIE_SAME_SITE: z.enum(['lax', 'strict', 'none']).default('lax'),
 
+    BREVO_API_KEY: z
+      .string()
+      .optional()
+      .transform((v) => (v && v.trim().length > 0 ? v.trim() : undefined)),
     SMTP_HOST: z
       .string()
       .optional()
@@ -246,22 +250,50 @@ const envSchema = z
         }
       }
 
-      const mailFields = /** @type {const} */ (['SMTP_HOST', 'SMTP_USER', 'SMTP_PASS', 'MAIL_FROM']);
-      const someMailSet = mailFields.some((k) => Boolean(data[k]));
+      const smtpFields = /** @type {const} */ (['SMTP_HOST', 'SMTP_USER', 'SMTP_PASS']);
+      const someMailSet =
+        Boolean(data.BREVO_API_KEY) ||
+        Boolean(data.MAIL_FROM) ||
+        smtpFields.some((k) => Boolean(data[k]));
+
       if (data.AUTO_REPLY_ENABLED || someMailSet) {
-        for (const key of mailFields) {
-          if (!data[key]) {
+        if (!data.MAIL_FROM) {
+          ctx.addIssue({
+            code: z.ZodIssueCode.custom,
+            path: ['MAIL_FROM'],
+            message: 'MAIL_FROM is required in production when mail is enabled',
+          });
+        } else if (looksLikePlaceholder(data.MAIL_FROM)) {
+          ctx.addIssue({
+            code: z.ZodIssueCode.custom,
+            path: ['MAIL_FROM'],
+            message: 'MAIL_FROM cannot use a placeholder value in production',
+          });
+        }
+
+        if (data.BREVO_API_KEY) {
+          if (looksLikePlaceholder(data.BREVO_API_KEY)) {
             ctx.addIssue({
               code: z.ZodIssueCode.custom,
-              path: [key],
-              message: `${key} is required in production when mail is enabled`,
+              path: ['BREVO_API_KEY'],
+              message: 'BREVO_API_KEY cannot use a placeholder value in production',
             });
-          } else if (looksLikePlaceholder(data[key])) {
-            ctx.addIssue({
-              code: z.ZodIssueCode.custom,
-              path: [key],
-              message: `${key} cannot use a placeholder value in production`,
-            });
+          }
+        } else {
+          for (const key of smtpFields) {
+            if (!data[key]) {
+              ctx.addIssue({
+                code: z.ZodIssueCode.custom,
+                path: [key],
+                message: `${key} is required in production when BREVO_API_KEY is not set`,
+              });
+            } else if (looksLikePlaceholder(data[key])) {
+              ctx.addIssue({
+                code: z.ZodIssueCode.custom,
+                path: [key],
+                message: `${key} cannot use a placeholder value in production`,
+              });
+            }
           }
         }
 
@@ -313,10 +345,9 @@ export function loadEnv(rawEnv = process.env) {
     parsed.data.NODE_ENV === 'production' ? false : (parsed.data.SWAGGER_ENABLED ?? true);
 
   const isMailConfigured = Boolean(
-    parsed.data.SMTP_HOST &&
-      parsed.data.SMTP_USER &&
-      parsed.data.SMTP_PASS &&
-      parsed.data.MAIL_FROM,
+    parsed.data.MAIL_FROM &&
+      (parsed.data.BREVO_API_KEY ||
+        (parsed.data.SMTP_HOST && parsed.data.SMTP_USER && parsed.data.SMTP_PASS)),
   );
 
   return {

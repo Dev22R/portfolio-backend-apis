@@ -323,4 +323,44 @@ describe('Email Logs, Brevo Webhook & Suppression', () => {
     expect(ttlIndex).toBeDefined();
     expect(ttlIndex?.expireAfterSeconds).toBe(90 * 24 * 60 * 60);
   });
+
+  it('uses Brevo HTTPS API (port 443) when BREVO_API_KEY is set and records EmailLog', async () => {
+    const fetchSpy = vi.spyOn(globalThis, 'fetch').mockResolvedValue(
+      /** @type {any} */ ({
+        ok: true,
+        status: 201,
+        statusText: 'Created',
+        json: async () => ({ messageId: '<http-api-1@relay.brevo.com>' }),
+      }),
+    );
+
+    try {
+      const mailer = createMailer({
+        ...ctx.env,
+        BREVO_API_KEY: 'xkeysib-test-api-key',
+      });
+
+      const res = await mailer.sendMail({
+        to: 'visitor2@example.com',
+        subject: 'Message received - Devendra Mukati',
+        text: 'Hello',
+        html: '<p>Hello</p>',
+        type: 'contact_confirmation',
+        toName: 'Visitor Two',
+      });
+
+      expect(res.skipped).toBe(false);
+      expect(fetchSpy).toHaveBeenCalledTimes(1);
+      const [url, init] = fetchSpy.mock.calls[0] ?? [];
+      expect(url).toBe('https://api.brevo.com/v3/smtp/email');
+      const body = JSON.parse(String(init?.body));
+      expect(body.tags).toEqual([`log_${res.emailLogId}`]);
+
+      const log = await EmailLogModel.findById(res.emailLogId).lean();
+      expect(log?.status).toBe('sent');
+      expect(log?.providerMessageId).toBe('<http-api-1@relay.brevo.com>');
+    } finally {
+      fetchSpy.mockRestore();
+    }
+  });
 });
