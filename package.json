@@ -16,7 +16,8 @@
     "seed:admin": "node src/scripts/seed-admin.js",
     "env:check": "node src/scripts/env-check.js",
     "env:generate-secrets": "node src/scripts/env-generate-secrets.js",
-    "mail:test": "node src/scripts/mail-test.js"
+    "mail:test": "node src/scripts/mail-test.js",
+    "preview:email": "node src/scripts/preview-contact-email.js"
   },
   "keywords": [
     "portfolio",

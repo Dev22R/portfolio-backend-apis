@@ -1,5 +1,11 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { ContactMessageModel } from '../src/modules/contact/contact.model.js';
+import {
+  buildContactConfirmationEmail,
+  extractFirstName,
+  sanitizeSiteUrl,
+  stripHeaderNewlines,
+} from '../src/modules/contact/mail.js';
 import { setupTestContext } from './setup.js';
 
 describe('Contact API (POST /api/v1/contact)', () => {
@@ -63,8 +69,10 @@ describe('Contact API (POST /api/v1/contact)', () => {
     const mailCall = ctx.mailer.sendMail.mock.calls[0]?.[0];
     expect(mailCall.to).toBe('jane@example.com');
     expect(mailCall.subject).toBe('Message received - Devendra Mukati');
-    expect(mailCall.text).toContain('Your message has reached Devendra Mukati. He will contact you soon.');
+    expect(mailCall.text).toContain('Hi Jane,');
+    expect(mailCall.text).toContain('I have received your message and will get back to you soon.');
     expect(mailCall.text).not.toContain('Let us work together');
+    expect(mailCall.html).not.toContain('Let us work together');
   });
 
   it('still returns 201 and marks confirmationEmail=failed when Nodemailer fails', async () => {
@@ -197,5 +205,72 @@ describe('Contact API (POST /api/v1/contact)', () => {
     expect(blockedRes.headers['retry-after']).toBeDefined();
     expect(blockedRes.json().success).toBe(false);
     expect(blockedRes.json().error.code).toBe('RATE_LIMIT_EXCEEDED');
+  });
+});
+
+describe('Contact confirmation email helpers & builder', () => {
+  it('extractFirstName handles empty, whitespace-only, very long, and special-character names', () => {
+    expect(extractFirstName('')).toBe('there');
+    expect(extractFirstName('   \t\n  ')).toBe('there');
+    expect(extractFirstName(null)).toBe('there');
+
+    const longName = `${'A'.repeat(60)} Sharma`;
+    const extractedLong = extractFirstName(longName);
+    expect(extractedLong).toBe('A'.repeat(40));
+    expect(extractedLong.length).toBe(40);
+
+    expect(extractFirstName("O'Connor-Smith Jr.")).toBe("O'Connor-Smith");
+    expect(extractFirstName('  Priya   Verma  ')).toBe('Priya');
+  });
+
+  it('stripHeaderNewlines removes CR/LF and control characters to prevent header injection', () => {
+    const injected = 'Jane\r\nBcc: evil@attacker.com\nSubject: Hacked';
+    const cleaned = stripHeaderNewlines(injected);
+    expect(cleaned).not.toMatch(/[\r\n]/);
+    expect(cleaned).toBe('Jane Bcc: evil@attacker.com Subject: Hacked');
+
+    const { subject } = buildContactConfirmationEmail({
+      name: injected,
+      siteUrl: 'https://example.com',
+    });
+    expect(subject).toBe('Message received - Devendra Mukati');
+    expect(subject).not.toMatch(/[\r\n]/);
+  });
+
+  it('sanitizeSiteUrl rejects javascript:, data:, and malformed URLs while accepting http/https', () => {
+    expect(sanitizeSiteUrl('javascript:alert(1)')).toBe('');
+    expect(sanitizeSiteUrl('data:text/html,<script>alert(1)</script>')).toBe('');
+    expect(sanitizeSiteUrl('not a valid url')).toBe('');
+    expect(sanitizeSiteUrl('')).toBe('');
+    expect(sanitizeSiteUrl('https://devendramukati.dev')).toBe('https://devendramukati.dev/');
+    expect(sanitizeSiteUrl('http://localhost:3000/portfolio')).toBe(
+      'http://localhost:3000/portfolio',
+    );
+  });
+
+  it('escapes HTML in visitor name and omits unsafe portfolio links', () => {
+    const { html, text } = buildContactConfirmationEmail({
+      name: '<script>alert(1)</script>',
+      siteUrl: 'javascript:alert(1)',
+      referenceId: 'AB12CD34',
+    });
+
+    expect(html).not.toContain('<script>alert(1)</script>');
+    expect(html).toContain('&lt;script&gt;alert(1)&lt;/script&gt;');
+    expect(html).not.toContain('javascript:alert(1)');
+    expect(html).toContain('#AB12CD34');
+    expect(text).toContain('#AB12CD34');
+  });
+
+  it('works cleanly when referenceId is omitted', () => {
+    const { html, text } = buildContactConfirmationEmail({
+      name: 'Rohan Mehta',
+      siteUrl: 'https://devendramukati.dev',
+    });
+
+    expect(html).toContain('Hi Rohan,');
+    expect(html).not.toContain('Reference ID');
+    expect(text).toContain('Hi Rohan,');
+    expect(text).not.toContain('Reference ID');
   });
 });
